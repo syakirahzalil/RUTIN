@@ -4793,7 +4793,7 @@
           ul: ['💸', B('Unpaid leave', 'Cuti tanpa gaji'), '#6b7280'],
           ot: ['📝', B('Other (compassionate, marriage...)', 'Lain-lain (ihsan, kahwin...)'), '#64748b'],
         });
-        let lvYear = today().getFullYear();
+        let lvYear = Math.max(today().getFullYear(), 2027);
         const isHolD = (ds) => HOL.some((h) => h[0] === ds && (h[3] === 'N' || h[3].split(' ').includes(S.settings.state)));
         function workDays(from, to, half) {
           if (!from) return 0;
@@ -4848,7 +4848,7 @@
               B('Leave, ', 'Cuti, ') +
               (+x.days || 0) +
               B(' working day(s). Edit it on the Leave page.', ' hari bekerja. Ubah di halaman Cuti.'),
-            repeat: x.to && x.to > x.from ? 'weekdays' : 'none',
+            repeat: x.to && x.to > x.from ? 'daily' : 'none',
             until: x.to && x.to > x.from ? x.to : '',
             reminders: [1440],
             skip: [],
