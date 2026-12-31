@@ -7856,7 +7856,14 @@
             );
           const from = taskTab === 'upcoming' ? addDays(td, 1) : td,
             to = taskTab === 'today' ? td : addDays(td, 90);
-          const evs = occ(from, to);
+          // all one-off events show; repeating ones: next 90 days, or the next one if it is further away
+          const seen = new Set();
+          const evs = occ(from, taskTab === 'today' ? td : addDays(td, 1826)).filter((o) => {
+            const rep = o.e.repeat && o.e.repeat !== 'none';
+            const keep = !rep || o.date <= ymd(to) || !seen.has(o.e.id);
+            seen.add(o.e.id);
+            return keep;
+          });
           const g = {};
           const add = (k, h, s) => {
             (g[k] = g[k] || []).push([s, h]);
