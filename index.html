@@ -5226,7 +5226,17 @@
           ['fun', '🎉', B('Fun', 'Hiburan')],
           ['health', '💊', B('Health', 'Kesihatan')],
           ['car', '🚗', B('Car', 'Kereta')],
-          ['other', '📦', B('Other', 'Lain-lain')],
+          ['transport', '🚌', B('Transport', 'Transport')],
+          ['grocery', '🛒', B('Groceries', 'Barang dapur')],
+          ['snack', '☕', B('Coffee / snacks', 'Kopi / snek')],
+          ['phone', '📱', B('Phone & internet', 'Telefon & internet')],
+          ['care', '🧴', B('Skincare & personal care', 'Skincare & penjagaan diri')],
+          ['online', '📦', B('Online shopping', 'Online shopping')],
+          ['subs', '🔁', B('Subscriptions', 'Langganan')],
+          ['edu', '📚', B('Education / courses', 'Pendidikan / kursus')],
+          ['travel', '✈️', B('Travel', 'Travel / bercuti')],
+          ['pet', '🐾', B('Pet', 'Pet')],
+          ['other', '🗂️', B('Other', 'Lain-lain')],
         ];
         function finBal(m) {
           const k = ymKey(m),
@@ -5365,13 +5375,11 @@
           (S.fin.salary || {}).pm === id ||
           S.fin.incomePm === id;
         const INC = () => [
-          ['bonus', '🎁', B('Bonus', 'Bonus')],
-          ['claim', '🧾', B('Claim', 'Claim')],
-          ['side', '💼', B('Side income', 'Pendapatan sampingan')],
-          ['refund', '↩️', B('Refund', 'Bayaran balik')],
-          ['gift', '💝', B('Gift / from family', 'Hadiah / keluarga')],
-          ['paidback', '🤝', B('Someone paid me back', 'Orang bayar balik')],
+          ['salary', '💵', B('Salary', 'Gaji')],
+          ['claim', '🧾', 'Claim'],
+          ['paidback', '🤝', B('Owed to me / refund', 'Orang hutang / refund')],
           ['div', '📈', B('Dividend', 'Dividen')],
+          ['gift', '💝', B('Gift', 'Hadiah')],
           ['other', '💰', B('Other', 'Lain-lain')],
         ];
 
@@ -5396,7 +5404,10 @@
             });
           }
           for (const x of S.fin.inn.filter(inM)) {
-            const c = cat(INC(), x.cat);
+            const c = cat(
+              [['bonus', '🎁', 'Bonus'], ['side', '💼', B('Side income', 'Pendapatan sampingan')], ['refund', '↩️', 'Refund'], ...INC()],
+              x.cat,
+            );
             out.push({
               s: 1,
               d: x.d,
@@ -6409,10 +6420,33 @@
           drawTx();
           if (!ex) setTimeout(() => $('#tx_amt') && $('#tx_amt').focus(), 50);
         }
+        function spcSelect(cur) {
+          const all = SPC(),
+            groups = [
+              [B('Daily', 'Harian'), ['food', 'shop', 'online', 'care']],
+              [B('Car & transport', 'Kereta & pengangkutan'), ['car', 'fuel', 'transport']],
+              [B('Phone & subscriptions', 'Telefon & langganan'), ['phone', 'subs']],
+              [B('Family & leisure', 'Keluarga & lepak'), ['family', 'fun', 'travel']],
+              [B('Other', 'Lain-lain'), ['other']],
+            ];
+          const opt = (k) => {
+            const c = all.find((y) => y[0] === k);
+            return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + c[1] + ' ' + esc(c[2].split(' (')[0]) + '</option>';
+          };
+          return (
+            '<div class="f"><label for="tx_catsel">' +
+            B('Category', 'Kategori') +
+            '</label><select id="tx_catsel">' +
+            groups.map(([g, ks]) => '<optgroup label="' + esc(g) + '">' + ks.map(opt).join('') + '</optgroup>').join('') +
+            (groups.some((g) => g[1].includes(cur)) ? '' : opt(cur)) +
+            '</select></div>'
+          );
+        }
         function drawTx() {
           const { kind, x } = editing,
             cats = kind === 'out' ? SPC() : INC();
-          if (kind !== 'tf' && !cats.some((c) => c[0] === x.cat)) x.cat = cats[0][0];
+          if (kind !== 'tf' && !cats.some((c) => c[0] === x.cat))
+            x.cat = x.cat === 'refund' ? 'paidback' : x.cat || kind === 'in' ? (x.cat ? 'other' : 'claim') : cats[0][0];
           const pick = (id, lab, v) =>
             '<div class="f"><label for="tx_' +
             id +
@@ -6454,7 +6488,7 @@
                 ) +
                 '</p><div class="warnbox hide" id="tx_msg" role="alert"></div>'
               : pmChips(x.pm, kind === 'out' ? B('Paid with', 'Bayar guna') : B('Received in', 'Masuk ke')) +
-                '<div class="f"><span class="lbl">' +
+                (kind === 'out' ? spcSelect(x.cat) : '<div class="f"><span class="lbl">' +
                 B('Category', 'Kategori') +
                 '</span><div class="chips">' +
                 cats
@@ -6471,7 +6505,7 @@
                       '</label>',
                   )
                   .join('') +
-                '</div></div>') +
+                '</div></div>')) +
             '<div class="row"><div class="f"><label for="tx_d">' +
             t('date') +
             '</label><input id="tx_d" type="date" required value="' +
@@ -6487,7 +6521,7 @@
         }
         function readTx() {
           const x = editing.x,
-            c = document.querySelector('input[name=tx_cat]:checked');
+            c = $('#tx_catsel') || document.querySelector('input[name=tx_cat]:checked');
           x.amt = $('#tx_amt').value === '' ? '' : Math.round(parseFloat($('#tx_amt').value) * 100) / 100;
           x.d = $('#tx_d').value || ymd(today());
           x.note = $('#tx_note').value.trim();
@@ -6716,7 +6750,7 @@
         };
         const catCol = (c) => {
           const i = SPC().findIndex((x) => x[0] === c);
-          return CHC[effTheme() === 'light' ? 'light' : 'dark'][i < 0 ? 8 : i];
+          return CHC[effTheme() === 'light' ? 'light' : 'dark'][i < 0 || c === 'other' ? 8 : i % 8];
         };
         const COMMIT_COL = () => (effTheme() === 'light' ? '#9aa3ad' : '#5b6676');
         function monthExp(m) {
