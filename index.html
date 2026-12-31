@@ -2662,7 +2662,33 @@
       .hide {
         display: none !important;
       }
-    </style>
+          input[type='date'] {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+      }
+      @media (max-width: 599px) {
+        .row.txrow {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .row.txrow > * {
+          width: 100%;
+          min-width: 0;
+          flex: none;
+        }
+      }
+      /* Tasks tab hidden; saved tasks are kept */
+      [data-nav='tasks'],
+      .newbtn[data-act='newTask'] {
+        display: none !important;
+      }
+</style>
   </head>
   <body>
     <header class="appbar" id="appbar"></header>
@@ -2675,7 +2701,6 @@
     </div>
     <nav class="tabs" id="tabs"></nav>
     <button class="fab" id="fab" aria-label="New">+</button>
-    <button class="fab two ev" data-act="newTask" aria-label="New task" title="New task">✓</button>
     <button class="fab two" data-fnew="bill">
       <svg
         viewBox="0 0 24 24"
@@ -3269,6 +3294,7 @@
               inn: Array.isArray(f.inn) ? f.inn : [],
               moves: Array.isArray(f.moves) ? f.moves : [],
               odo: Array.isArray(f.odo) ? f.odo : [],
+              goals: Array.isArray(f.goals) ? f.goals : [], debts: Array.isArray(f.debts) ? f.debts : [], dates: Array.isArray(f.dates) ? f.dates : [], shop: Array.isArray(f.shop) ? f.shop : [], 
               methods: Array.isArray(f.methods) && f.methods.length ? f.methods : METHODS.map((x) => ({ ...x })),
               incomePm: f.incomePm || '',
               carry: f.carry && typeof f.carry === 'object' ? f.carry : {},
@@ -4936,11 +4962,7 @@
             '</button></div></div>' +
             '<div class="calbar"><div class="nav"><button class="btn icon" data-lvy="-1" aria-label="Previous year">‹</button><button class="btn icon" data-lvy="1" aria-label="Next year">›</button><h2 style="margin-left:6px">' +
             Y +
-            '</h2></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-lvnew="mc">🤒 MC</button><button class="btn sm" data-lvnew="el">⚡ ' +
-            B('Emergency', 'Kecemasan') +
-            '</button><button class="btn sm" data-lvnew="earn">➕ ' +
-            B('Earned replacement', 'Dapat cuti ganti') +
-            '</button></div></div>' +
+            '</h2></div></div>' +
             '<div class="fgrid">' +
             card(
               'al',
@@ -6238,7 +6260,7 @@
 
         /* ---------- monthly report ---------- */
         let finTab = 'main'; // 'main' or 'report'
-        function vReport(m) {
+        function vReport0(m) {
           const b = finBal(m),
             pm = new Date(m.getFullYear(), m.getMonth() - 1, 1),
             b0 = finBal(pm),
@@ -6506,7 +6528,7 @@
                   )
                   .join('') +
                 '</div></div>')) +
-            '<div class="row"><div class="f"><label for="tx_d">' +
+            '<div class="row txrow"><div class="f"><label for="tx_d">' +
             t('date') +
             '</label><input id="tx_d" type="date" required value="' +
             esc(x.d) +
@@ -6938,12 +6960,14 @@
               ['main', B('Overview', 'Ringkasan')],
               ['report', B('Monthly report', 'Laporan bulanan')],
               ['acc', B('Accounts', 'Akaun')],
+              ['save', B('Savings & debts', 'Simpanan & hutang')],
             ]
               .map(([k, lab]) => '<button data-ftab="' + k + '" aria-pressed="' + (finTab === k) + '">' + lab + '</button>')
               .join('') +
             '</div>';
           if (finTab === 'report') return head + vReport(m);
           if (finTab === 'acc') return head + vAccounts();
+          if (finTab === 'save') return head + xList('goals') + xList('debts');
           return (
             head +
             '<div class="fstats">' +
@@ -7361,7 +7385,125 @@
           if (calMode === 'day') return fmtD(cur);
           return t('agenda');
         }
+        /* extra lists: savings, debts, important dates, shopping */
+        const XL = () => ({
+          goals: [B('Savings goals', 'Simpanan'), [['name', 'text', B('Goal', 'Nama goal')], ['amt', 'number', 'Target (RM)'], ['saved', 'number', B('Saved so far', 'Dah simpan'), 1]]],
+          debts: [B('Debts', 'Hutang'), [['name', 'text', B('Who', 'Siapa')], ['amt', 'number', 'RM'], ['dir', 'select', B('Direction', 'Jenis')]]],
+          dates: [B('Important dates', 'Tarikh penting'), [['name', 'text', B('Birthday, passport...', 'Birthday, passport...')], ['d', 'date', B('Date', 'Tarikh')], ['yr', 'check', B('Every year', 'Setiap tahun')]]],
+          shop: [B('To buy', 'Barang nak beli'), [['name', 'text', B('Item', 'Barang')], ['amt', 'number', B('Price (optional)', 'Harga (tak wajib)'), 1]]],
+        });
+        const xArr = (k) => S.fin[k] || (S.fin[k] = []);
+        function xNext(x) {
+          const td = parseD(ymd(today()));
+          let d = parseD(x.d);
+          if (x.yr) {
+            d.setFullYear(td.getFullYear());
+            if (d < td) d.setFullYear(td.getFullYear() + 1);
+          }
+          return { d, n: Math.round((d - td) / 864e5) };
+        }
+        function xBody(k, x) {
+          const name = '<b>' + esc(x.name) + '</b>';
+          if (k === 'goals') {
+            const p = Math.min(100, Math.round(((+x.saved || 0) / x.amt) * 100));
+            return name + '<div>' + RM(+x.saved || 0) + ' / ' + RM(+x.amt) + ' (' + p + '%)</div><progress max="100" value="' + p + '" style="width:100%"></progress><form data-add="' + esc(x.id) + '" style="display:flex;gap:6px"><input type="number" inputmode="decimal" step="0.01" required placeholder="RM" aria-label="RM" style="flex:1;min-width:0"><button class="btn sm">' + B('+ Save in', '+ Simpan') + '</button></form>';
+          }
+          if (k === 'debts')
+            return name + '<div>' + (x.dir === 'me' ? B('I owe ', 'Aku hutang ') : B('Owes me ', 'Hutang aku ')) + RM(+x.amt) + (x.done ? ' · ✓ ' + B('settled', 'selesai') : '') + '</div><button class="btn sm" data-x="done">' + (x.done ? B('Not settled', 'Belum bayar') : B('Settled', 'Dah bayar')) + '</button>';
+          if (k === 'dates') {
+            const n = xNext(x);
+            return name + '<div>' + esc(fmtD(n.d)) + ' · ' + (n.n === 0 ? B('today', 'hari ni') : n.n > 0 ? n.n + B(' days left', ' hari lagi') : -n.n + B(' days ago', ' hari lepas')) + '</div>';
+          }
+          return name + '<div>' + (x.amt ? RM(+x.amt) : '') + (x.done ? ' ✓ ' + B('bought', 'dah beli') : '') + '</div><button class="btn sm" data-x="buy">' + B('Record purchase', 'Rekod beli') + '</button>';
+        }
+        function xList(k) {
+          const [title, fields] = XL()[k];
+          const items = [...xArr(k)].sort((a, b) => (k === 'dates' ? xNext(a).d - xNext(b).d : (a.done ? 1 : 0) - (b.done ? 1 : 0)));
+          const input = ([f, type, lab, opt]) =>
+            type === 'select'
+              ? '<select name="dir" aria-label="' + esc(lab) + '"><option value="them">' + B('They owe me', 'Orang hutang aku') + '</option><option value="me">' + B('I owe them', 'Aku hutang orang') + '</option></select>'
+              : type === 'check'
+                ? '<label class="chkrow"><input name="' + f + '" type="checkbox"> ' + esc(lab) + '</label>'
+                : '<label>' + (type === 'date' ? esc(lab) : '') + '<input name="' + f + '" type="' + type + '"' + (type === 'number' ? ' inputmode="decimal" step="0.01" min="0"' : '') + (opt ? '' : ' required') + ' placeholder="' + esc(lab) + '" aria-label="' + esc(lab) + '" style="width:100%"></label>';
+          return (
+            '<div class="sec"><h2>' + title + '</h2></div>' +
+            items.map((x) => '<div class="card" data-xk="' + k + '" data-xid="' + esc(x.id) + '" style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">' + xBody(k, x) + '<button class="btn sm ghost" data-x="del" style="align-self:flex-end">' + B('Delete', 'Buang') + '</button></div>').join('') +
+            '<details class="card"><summary style="min-height:32px">+ ' + B('Add', 'Tambah') + '</summary><form data-xf="' + k + '" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">' +
+            fields.map(input).join('') +
+            '<button class="btn pri">' + B('Save', 'Simpan') + '</button></form></details>'
+          );
+        }
+        let repMode = 'm', repY = today().getFullYear();
+        function vYear() {
+          const now = today(), last = repY < now.getFullYear() ? 11 : repY > now.getFullYear() ? -1 : now.getMonth();
+          let inc = 0, out = 0;
+          for (let i = 0; i <= last; i++)
+            for (const t of txList(new Date(repY, i, 1))) {
+              if (t.s === 1) inc += t.amt;
+              else if (t.s === -1) out += t.amt;
+            }
+          const inY = (d) => (d || '').slice(0, 4) === String(repY);
+          const days = S.leave.items.filter((x) => inY(x.from) && x.type !== 'earn').reduce((a, x) => a + (+x.days || 0), 0);
+          const car = carList().filter((x) => inY(x.d)).reduce((a, x) => a + x.amt, 0);
+          const st = (l, v) => '<div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between"><span>' + l + '</span><b>' + v + '</b></div>';
+          return (
+            '<div class="calbar"><div class="nav"><button class="btn icon" data-repy="-1" aria-label="Previous year">‹</button><button class="btn icon" data-repy="1" aria-label="Next year">›</button><h2 style="margin-left:6px">' + repY + '</h2></div></div>' +
+            st(B('Money in', 'Duit masuk'), RM(inc)) + st(B('Money out', 'Duit keluar'), RM(out)) + st(B('Balance', 'Baki'), RM(inc - out)) + st(B('Leave days', 'Hari cuti'), days) + st(B('Car costs', 'Kos kereta'), RM(car))
+          );
+        }
+        function vReport(m) {
+          const btn = (k, l) => '<button class="btn sm' + (repMode === k ? ' pri' : '') + '" data-rep="' + k + '">' + l + '</button>';
+          return '<div style="display:flex;gap:6px;margin-bottom:8px">' + btn('m', B('Month', 'Bulan')) + btn('y', B('Year', 'Tahun')) + '</div>' + (repMode === 'y' ? vYear() : vReport0(m));
+        }
         function vCal() {
+          return vCal0() + xList('dates');
+        }
+        function vTasks() {
+          return vTasks0() + xList('shop');
+        }
+        document.addEventListener('submit', (ev) => {
+          const f = ev.target, d = f.dataset;
+          if (!d.xf && !d.add) return;
+          ev.preventDefault();
+          if (d.add) {
+            const g = xArr('goals').find((y) => y.id === d.add);
+            g.saved = Math.round(((+g.saved || 0) + +f.querySelector('input').value) * 100) / 100;
+          } else {
+            const o = { id: uid() };
+            for (const el of f.elements) if (el.name) o[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+            if (!o.name) return;
+            xArr(d.xf).push(o);
+          }
+          persist();
+          render();
+        });
+        document.addEventListener('click', (ev) => {
+          const r = ev.target.closest('[data-rep],[data-repy]');
+          if (r) {
+            if (r.dataset.rep) repMode = r.dataset.rep;
+            else repY += +r.dataset.repy;
+            return render();
+          }
+          const el = ev.target.closest('[data-x]');
+          if (!el) return;
+          const c = el.closest('[data-xid]'), k = c.dataset.xk, x = xArr(k).find((y) => y.id === c.dataset.xid);
+          if (el.dataset.x === 'buy') {
+            x.done = true;
+            persist();
+            render();
+            return openTx('out', '', { note: x.name, amt: x.amt || '', d: ymd(today()) });
+          }
+          if (el.dataset.x === 'done') x.done = !x.done;
+          else if (!el.dataset.sure) {
+            el.dataset.sure = 1;
+            el.textContent = B('Tap again to delete', 'Tekan lagi untuk buang');
+            return;
+          } else S.fin[k] = xArr(k).filter((y) => y !== x);
+          persist();
+          render();
+        });
+
+        function vCal0() {
           const modes = ['month', 'week', 'day', 'agenda'];
           let body = '';
           if (calMode === 'month') body = vMonth();
@@ -7776,7 +7918,7 @@
           );
         }
 
-        function vTasks() {
+        function vTasks0() {
           const ds = ymd(today());
           const tabs = ['open', 'today', 'upcoming', 'done'];
           let list = S.tasks.filter((x) => filter.size === 0 || filter.has(x.scope));
@@ -7787,10 +7929,8 @@
           const lab = { open: t('open'), today: t('today'), upcoming: t('upcoming'), done: t('done') };
           return (
             '<div class="top pconly"><h1>' +
-            (L() === 'ms' ? 'Tugasan & acara' : 'Tasks & events') +
-            '</h1><div style="display:flex;gap:6px"><button class="btn pri" data-act="newEvent">+ ' +
-            t('newEvent') +
-            '</button><button class="btn" data-act="newTask">+ ' +
+            (L() === 'ms' ? 'Tugasan' : 'Tasks') +
+            '</h1><div style="display:flex;gap:6px"><button class="btn pri" data-act="newTask">+ ' +
             t('newTask') +
             '</button></div></div>' +
             '<div class="seg">' +
@@ -7858,12 +7998,7 @@
             to = taskTab === 'today' ? td : addDays(td, 90);
           // all one-off events show; repeating ones: next 90 days, or the next one if it is further away
           const seen = new Set();
-          const evs = occ(from, taskTab === 'today' ? td : addDays(td, 1826)).filter((o) => {
-            const rep = o.e.repeat && o.e.repeat !== 'none';
-            const keep = !rep || o.date <= ymd(to) || !seen.has(o.e.id);
-            seen.add(o.e.id);
-            return keep;
-          });
+          const evs = []; // events live in Calendar and Today only
           const g = {};
           const add = (k, h, s) => {
             (g[k] = g[k] || []).push([s, h]);
@@ -7894,7 +8029,7 @@
                   .join(''),
               );
           if (nod.length) out += hd(t('noDate')) + card(nod.map(taskRow).join(''));
-          return out || card('<div class="empty">' + (L() === 'ms' ? 'Tiada tugasan atau acara.' : 'No tasks or events.') + '</div>');
+          return out || card('<div class="empty">' + (L() === 'ms' ? 'Tiada tugasan.' : 'No tasks.') + '</div>');
         }
 
         function vPrayer() {
@@ -9354,7 +9489,7 @@
         });
         $('#fab').addEventListener('click', () =>
           view === 'tasks'
-            ? openEvent({})
+            ? openTask({})
             : view === 'cycle'
               ? cyOpenDay(ymd(today()))
               : view === 'money'
